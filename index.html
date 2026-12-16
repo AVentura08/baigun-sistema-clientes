@@ -470,6 +470,13 @@
                             <option value="todos">-- Todos --</option>
                         </select>
                     </div>
+
+                    <div class="form-group" style="margin:0; flex:1.2;">
+                        <label>🏗️ Desarrollador / Grupo:</label>
+                        <select id="ceo_filtro_desarrollador" onchange="aplicarFiltrosCEO()">
+                            <option value="todos">-- Todos --</option>
+                        </select>
+                    </div>
                 </div>
             </div>
 
@@ -502,6 +509,7 @@
                                     <th>Fecha</th>
                                     <th>Sector + Tipo Ingreso</th>
                                     <th>Emprendimiento / Dirección</th>
+                                    <th>Desarrollador</th>
                                     <th>Valor Cierre</th>
                                     <th>Propietario(s)</th>
                                     <th>Ingreso Prop. USD</th>
@@ -512,7 +520,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr><td colspan="11" style="text-align:center; padding:10px; color:#64748b;">Cargando dashboard...</td></tr>
+                                <tr><td colspan="12" style="text-align:center; padding:10px; color:#64748b;">Cargando dashboard...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -894,6 +902,11 @@
                 const esEmp = Boolean(op.es_emprendimiento || op.id_emprendimiento);
                 const emp = op.emprendimientos;
                 const nombreEmprendimientoOficial = emp?.nombre_emprendimiento || null;
+                const desarrolladorRaw = (emp?.desarrollador || '').toString().trim();
+                const desarrolladorVal = (desarrolladorRaw && desarrolladorRaw !== '-') ? desarrolladorRaw : '-';
+                const desarrolladoresArray = desarrolladorVal !== '-'
+                    ? desarrolladorVal.split('/').map(s => s.trim()).filter(Boolean)
+                    : [];
                 const direccionIndividual = op['Nombre'] || op['Emprendimiento'] || 'Sin Dirección';
                 const nombreMostrar = nombreEmprendimientoOficial || direccionIndividual;
 
@@ -910,10 +923,11 @@
 
                 const clientesDetalle = mapaDetalleClientes[op['#']] || [];
 
-                return { ...op, propText, compText, estadoCalculado, anioOp, mesOp, sectorVal, tipoIngresoVal, sectorEtiqueta, vendedorVal, valorCierreVal, comisionCalculadaUSD, esEmp, nombreEmprendimientoOficial, direccionIndividual, nombreMostrar, empData: emp, clientesDetalle, comisionPropUSD, comisionCompUSD };
+                return { ...op, propText, compText, estadoCalculado, anioOp, mesOp, sectorVal, tipoIngresoVal, sectorEtiqueta, vendedorVal, valorCierreVal, comisionCalculadaUSD, esEmp, nombreEmprendimientoOficial, desarrolladorVal, desarrolladoresArray, direccionIndividual, nombreMostrar, empData: emp, clientesDetalle, comisionPropUSD, comisionCompUSD };
             });
 
             poblarAgentesCEO();
+            poblarDesarrolladoresCEO();
             renderizarTabla();
             aplicarFiltrosCEO();
         }
@@ -934,6 +948,34 @@
                 opt.textContent = `🧑‍💼 ${a}`;
                 select.appendChild(opt);
             });
+        }
+
+        function poblarDesarrolladoresCEO() {
+            const select = document.getElementById('ceo_filtro_desarrollador');
+            if (!select) return;
+            select.innerHTML = '<option value="todos">-- Todos --</option>';
+
+            const devsMap = new Map();
+            listaOperacionesGlobal.forEach(op => {
+                (op.desarrolladoresArray || []).forEach(d => {
+                    const key = d.toLowerCase();
+                    if (!devsMap.has(key)) devsMap.set(key, d);
+                });
+            });
+
+            Array.from(devsMap.values()).sort((a, b) => a.localeCompare(b, 'es')).forEach(d => {
+                const opt = document.createElement('option');
+                opt.value = d.toLowerCase();
+                opt.textContent = `🏗️ ${d}`;
+                select.appendChild(opt);
+            });
+        }
+
+        function filtrarDirectoDesarrollador(nombreDev) {
+            limpiarFiltrosCEO();
+            const select = document.getElementById('ceo_filtro_desarrollador');
+            if (select) select.value = nombreDev.toLowerCase().trim();
+            aplicarFiltrosCEO();
         }
 
         async function cargarComboClientes() {
@@ -1006,6 +1048,8 @@
             document.getElementById('ceo_filtro_origen_inmueble').value = 'todos';
             document.getElementById('ceo_filtro_direccion_texto').value = '';
             document.getElementById('ceo_filtro_vendedor').value = 'todos';
+            const elDev = document.getElementById('ceo_filtro_desarrollador');
+            if (elDev) elDev.value = 'todos';
             document.getElementById('ceo_filtro_interviniente').value = '';
             aplicarFiltrosCEO();
         }
@@ -1037,6 +1081,8 @@
             const origenSel = document.getElementById('ceo_filtro_origen_inmueble').value;
             const dirBuscada = document.getElementById('ceo_filtro_direccion_texto').value.toLowerCase().trim();
             const vendSel = document.getElementById('ceo_filtro_vendedor').value;
+            const elDev = document.getElementById('ceo_filtro_desarrollador');
+            const devSel = elDev ? elDev.value : 'todos';
             const intervinienteBuscado = document.getElementById('ceo_filtro_interviniente').value.toLowerCase().trim();
 
             const operacionesFiltradas = listaOperacionesGlobal.filter(op => {
@@ -1065,14 +1111,20 @@
 
                 const cumpleVend = (vendSel === 'todos') || op.vendedorVal === vendSel;
 
+                let cumpleDev = true;
+                if (devSel !== 'todos') {
+                    cumpleDev = (op.desarrolladoresArray || []).some(d => d.toLowerCase() === devSel);
+                }
+
                 let cumpleInterviniente = true;
                 if (intervinienteBuscado) {
                     const matchProp = op.propText.toLowerCase().includes(intervinienteBuscado);
                     const matchComp = op.compText.toLowerCase().includes(intervinienteBuscado);
-                    cumpleInterviniente = matchProp || matchComp;
+                    const matchDev = (op.desarrolladorVal || '').toLowerCase().includes(intervinienteBuscado);
+                    cumpleInterviniente = matchProp || matchComp || matchDev;
                 }
 
-                return cumpleAnio && cumpleMes && cumpleSector && cumpleOrigen && cumpleDireccion && cumpleVend && cumpleInterviniente;
+                return cumpleAnio && cumpleMes && cumpleSector && cumpleOrigen && cumpleDireccion && cumpleVend && cumpleDev && cumpleInterviniente;
             });
 
             const tbody = document.querySelector('#tabla-ceo-operaciones tbody');
@@ -1084,7 +1136,7 @@
             const conteoSectoresMonto = {};
 
             if (operacionesFiltradas.length === 0) {
-                if (tbody) tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding:15px; color:#64748b;">No hay operaciones que coincidan con la selección.</td></tr>`;
+                if (tbody) tbody.innerHTML = `<tr><td colspan="12" style="text-align:center; padding:15px; color:#64748b;">No hay operaciones que coincidan con la selección.</td></tr>`;
             } else {
                 let montoAcumulado = 0;
                 let comisionAcumuladaTotal = 0;
@@ -1197,11 +1249,19 @@
                     const propFormateada = op.comisionPropUSD > 0 ? `$ ${Math.round(op.comisionPropUSD).toLocaleString('es-AR')}` : '-';
                     const compFormateada = op.comisionCompUSD > 0 ? `$ ${Math.round(op.comisionCompUSD).toLocaleString('es-AR')}` : '-';
                     
+                    const devHtml = (op.desarrolladoresArray && op.desarrolladoresArray.length > 0)
+                        ? op.desarrolladoresArray.map(d => {
+                            const safeD = d.replace(/'/g, "\\'");
+                            return `<a href="#" onclick="filtrarDirectoDesarrollador('${safeD}'); return false;" class="badge-part" style="background:#fef3c7; color:#92400e; text-decoration:none; display:inline-block; margin:1px 2px 1px 0;" title="Filtrar por ${d}">${d}</a>`;
+                        }).join(' <span style="color:#94a3b8; font-weight:700;">/</span> ')
+                        : '<span style="color:#94a3b8;">-</span>';
+
                     tr.innerHTML = `
                         <td><strong>${op['#'] || ''}</strong></td>
                         <td>${op['Fecha'] || ''}</td>
                         <td><span class="badge-part">${op.sectorEtiqueta}</span></td>
                         <td><strong>${op.nombreMostrar}</strong></td>
+                        <td>${devHtml}</td>
                         <td><span class="${op.valorCierreVal ? 'badge-monto' : ''}">${valorFormateado}</span></td>
                         <td><a href="#" onclick="filtrarDirectoInterviniente('${op.propText}'); return false;" style="color:var(--brand-blue); text-decoration:none; font-weight:600;">${op.propText}</a></td>
                         <td style="color:#047857; font-weight:700;">${propFormateada}</td>
