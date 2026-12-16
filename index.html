@@ -471,11 +471,10 @@
                         </select>
                     </div>
 
-                    <div class="form-group" style="margin:0; flex:1.2;">
+                    <div class="form-group" style="margin:0; flex:1.3;">
                         <label>🏗️ Desarrollador / Grupo:</label>
-                        <select id="ceo_filtro_desarrollador" onchange="aplicarFiltrosCEO()">
-                            <option value="todos">-- Todos --</option>
-                        </select>
+                        <input type="text" id="ceo_filtro_desarrollador" list="lista_desarrolladores_ceo" placeholder="Escribir o desplegar grupo..." oninput="aplicarFiltrosCEO()" onchange="aplicarFiltrosCEO()" autocomplete="off" style="font-weight:600; color:var(--brand-dark);">
+                        <datalist id="lista_desarrolladores_ceo"></datalist>
                     </div>
                 </div>
             </div>
@@ -530,7 +529,7 @@
                     <div class="ceo-card-widget" style="flex:1; display:flex; flex-direction:column;">
                         <h5>
                             <div style="display:flex; flex-direction:column; gap:2px;">
-                                <span>🏆 MATRIZ TOP 10 INVERSORES</span>
+                                <span>🏆 MATRIZ TOP 25 INVERSORES</span>
                                 <span style="font-size:8.5px; color:#64748b; font-weight:normal;">Pasa el mouse para ver la Ficha</span>
                             </div>
                             <div style="display:flex; background:#e2e8f0; border-radius:4px; padding:2px;">
@@ -951,9 +950,9 @@
         }
 
         function poblarDesarrolladoresCEO() {
-            const select = document.getElementById('ceo_filtro_desarrollador');
-            if (!select) return;
-            select.innerHTML = '<option value="todos">-- Todos --</option>';
+            const datalist = document.getElementById('lista_desarrolladores_ceo');
+            if (!datalist) return;
+            datalist.innerHTML = '';
 
             const devsMap = new Map();
             listaOperacionesGlobal.forEach(op => {
@@ -965,16 +964,15 @@
 
             Array.from(devsMap.values()).sort((a, b) => a.localeCompare(b, 'es')).forEach(d => {
                 const opt = document.createElement('option');
-                opt.value = d.toLowerCase();
-                opt.textContent = `🏗️ ${d}`;
-                select.appendChild(opt);
+                opt.value = d;
+                datalist.appendChild(opt);
             });
         }
 
         function filtrarDirectoDesarrollador(nombreDev) {
             limpiarFiltrosCEO();
-            const select = document.getElementById('ceo_filtro_desarrollador');
-            if (select) select.value = nombreDev.toLowerCase().trim();
+            const inputDev = document.getElementById('ceo_filtro_desarrollador');
+            if (inputDev) inputDev.value = nombreDev.trim();
             aplicarFiltrosCEO();
         }
 
@@ -1049,7 +1047,7 @@
             document.getElementById('ceo_filtro_direccion_texto').value = '';
             document.getElementById('ceo_filtro_vendedor').value = 'todos';
             const elDev = document.getElementById('ceo_filtro_desarrollador');
-            if (elDev) elDev.value = 'todos';
+            if (elDev) elDev.value = '';
             document.getElementById('ceo_filtro_interviniente').value = '';
             aplicarFiltrosCEO();
         }
@@ -1082,7 +1080,7 @@
             const dirBuscada = document.getElementById('ceo_filtro_direccion_texto').value.toLowerCase().trim();
             const vendSel = document.getElementById('ceo_filtro_vendedor').value;
             const elDev = document.getElementById('ceo_filtro_desarrollador');
-            const devSel = elDev ? elDev.value : 'todos';
+            const devBuscado = elDev ? elDev.value.toLowerCase().trim() : '';
             const intervinienteBuscado = document.getElementById('ceo_filtro_interviniente').value.toLowerCase().trim();
 
             const operacionesFiltradas = listaOperacionesGlobal.filter(op => {
@@ -1112,8 +1110,9 @@
                 const cumpleVend = (vendSel === 'todos') || op.vendedorVal === vendSel;
 
                 let cumpleDev = true;
-                if (devSel !== 'todos') {
-                    cumpleDev = (op.desarrolladoresArray || []).some(d => d.toLowerCase() === devSel);
+                if (devBuscado && devBuscado !== 'todos') {
+                    cumpleDev = (op.desarrolladoresArray || []).some(d => d.toLowerCase().includes(devBuscado)) ||
+                                (op.desarrolladorVal && op.desarrolladorVal !== '-' && op.desarrolladorVal.toLowerCase().includes(devBuscado));
                 }
 
                 let cumpleInterviniente = true;
@@ -1338,7 +1337,7 @@
                 } else {
                     return b.ops - a.ops || b.comisionUSD - a.comisionUSD || b.monto - a.monto;
                 }
-            }).slice(0, 10);
+            }).slice(0, 25);
 
             if (listaTop.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; color:#64748b; padding:10px;">Sin intervinientes en esta selección.</td></tr>`;
