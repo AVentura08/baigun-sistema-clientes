@@ -921,7 +921,9 @@
                     ? desarrolladorVal.split('/').map(s => s.trim()).filter(Boolean)
                     : [];
                 const direccionIndividual = op['Nombre'] || op['Emprendimiento'] || 'Sin Dirección';
-                const nombreMostrar = nombreEmprendimientoOficial || direccionIndividual;
+                const nombreMostrar = (nombreEmprendimientoOficial && direccionIndividual && direccionIndividual !== 'Sin Dirección')
+                    ? (direccionIndividual.toLowerCase().includes(nombreEmprendimientoOficial.toLowerCase()) ? direccionIndividual : `${nombreEmprendimientoOficial} - ${direccionIndividual}`)
+                    : (nombreEmprendimientoOficial || direccionIndividual);
 
                 let anioOp = '';
                 let mesOp = '';
